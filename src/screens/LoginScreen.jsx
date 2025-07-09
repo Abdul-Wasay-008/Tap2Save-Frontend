@@ -16,6 +16,7 @@ import { auth } from '../../firebaseConfig';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import Toast from 'react-native-toast-message';
 import { onLoginUser } from '../apis/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
@@ -56,7 +57,10 @@ const LoginScreen = ({ navigation }) => {
       };
 
       // Call backend
-      await onLoginUser(payload);
+      const res = await onLoginUser(payload);
+
+      // Save UID for later API calls
+      await AsyncStorage.setItem('firebaseUid', res.firebaseUid);
 
       // Navigate forward
       navigation.replace('MainPageScreen');

@@ -16,7 +16,7 @@ const Stack = createNativeStackNavigator();
 export default function App() {
   return (<>
     <NavigationContainer>
-      <Stack.Navigator initialRouteName="SignupScreen" screenOptions={{ headerShown: false }}>
+      <Stack.Navigator initialRouteName="LoginScreen" screenOptions={{ headerShown: false }}>
         <Stack.Screen name="StartupScreen" component={StartupScreen} />
         <Stack.Screen name="LoginScreen" component={LoginScreen} />
         <Stack.Screen name="SignupScreen" component={SignupScreen} />
@@ -26,7 +26,7 @@ export default function App() {
         <Stack.Screen name="ManageCardScreen" component={ManageCardScreen} />
       </Stack.Navigator>
     </NavigationContainer>
-    <Toast/>
-    </>
+    <Toast />
+  </>
   );
 }

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "tap2save",
-    "slug": "tap2save",
+    "name": "Tap2Save",
+    "slug": "Tap2Save",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

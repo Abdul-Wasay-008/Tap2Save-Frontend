@@ -12,7 +12,7 @@
     "@elevenlabs/client": "^0.2.0",
     "@elevenlabs/react": "^0.2.0",
     "@expo/metro-runtime": "~5.0.4",
-    "@react-native-async-storage/async-storage": "^2.2.0",
+    "@react-native-async-storage/async-storage": "2.1.2",
     "@react-native-community/datetimepicker": "^8.4.1",
     "@react-native-firebase/app": "^22.2.1",
     "@react-navigation/native": "^7.1.14",
