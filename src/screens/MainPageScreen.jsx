@@ -14,8 +14,7 @@ import {
 import AiButton from '../components/AiButton';
 import BalanceCard from '../components/BalanceCard';
 import { LinearGradient } from 'expo-linear-gradient';
-import { getTapDay } from '../apis/api';
-import { getTapProgress } from '../apis/api';
+import { getTapDay, getTapProgress, submitTapResult } from '../apis/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ConfettiCannon from 'react-native-confetti-cannon';
 import Modal from 'react-native-modal';
@@ -30,9 +29,11 @@ const MainPageScreen = ({ navigation }) => {
   const [tapDay, setTapDay] = useState(null);
   const [tapFlowStage, setTapFlowStage] = useState('start'); // start | countdown | active
   const [countdownNumber, setCountdownNumber] = useState(3); //For countdown before taps start
-  const [showSuccessModal, setShowSuccessModal] = useState(false); // For showing modal
+  const [showSuccessModal, setShowSuccessModal] = useState(false); // For showing sucess modal
   const [showConfetti, setShowConfetti] = useState(false); //Controlling confetti animation
-
+  const [showTimeoutModal, setShowTimeoutModal] = useState(false); //For showing timeout modal
+  const [tapSessionComplete, setTapSessionComplete] = useState(false); //Tracking timer for the taps
+  const timerStoppedRef = useRef(false); // New flag
 
 
   const handleStartTapFlow = () => {
@@ -51,8 +52,6 @@ const MainPageScreen = ({ navigation }) => {
       });
     }, 1000);
   };
-
-
 
   const progressAnim = useRef(new Animated.Value(1)).current;
 
@@ -103,7 +102,7 @@ const MainPageScreen = ({ navigation }) => {
     };
   }, [isTimerRunning]); (timeLeft === null)
 
-  // remove useEffect — move this to a function
+  // Timer logic
   const startTimer = () => {
     if (timeLeft === null) return;
 
@@ -121,34 +120,82 @@ const MainPageScreen = ({ navigation }) => {
       setTimeLeft(prev => {
         if (prev <= 0.01) {
           clearInterval(timerRef.current);
+          // ⛔ If already completed taps, do NOT proceed
+          if (timerStoppedRef.current) return 0;
+
+          // Time ran out – check if user missed any taps
+          if (tapsLeft > 0) {
+            setShowTimeoutModal(true); // Show timeout modal
+
+            // Submit result with penalty
+            (async () => {
+              try {
+                const firebaseUid = await AsyncStorage.getItem('firebaseUid');
+                if (!firebaseUid || tapDay === null) return;
+
+                await submitTapResult({
+                  firebaseUid,
+                  tapDay,
+                  tapsDone: tapDay - tapsLeft, // taps user managed to complete
+                  saved: 1,
+                  penalty: 1,
+                });
+              } catch (err) {
+                console.error('Error submitting timeout tap result:', err);
+              }
+            })();
+          }
+
           return 0;
         }
+
         return +(prev - 0.01).toFixed(2);
       });
     }, 10);
   };
 
-  const startCountdown = () => {
-    if (isTimerRunning || timer === 0) return;
-    setTimer(15);
-    setIsTimerRunning(true);
-  };
-
-  const handleTap = () => {
+  const handleTap = async () => {
     if (tapFlowStage !== 'active') return;
 
-    if (tapsLeft > 0) {
+    // ⛔ Prevent taps after timer runs out
+    if (timeLeft <= 0) {
+      console.log('⛔ Timer expired. Taps blocked.');
+      return;
+    }
+
+    if (tapsLeft > 0 && !tapSessionComplete) {
       setTapsLeft(prev => {
         const updated = prev - 1;
-        if (updated === 0) {
-          setShowConfetti(true); // fire confetti first
-          playSuccessSound(); // Play right when confetti starts
 
-          // After 1.5s, show modal
+        if (updated === 0) {
+          clearInterval(timerRef.current);
+          timerStoppedRef.current = true;
+          setTapSessionComplete(true);
+          setShowConfetti(true);
+          playSuccessSound();
+
           setTimeout(() => {
             setShowSuccessModal(true);
           }, 1800);
+
+          (async () => {
+            try {
+              const firebaseUid = await AsyncStorage.getItem('firebaseUid');
+              if (!firebaseUid || tapDay === null) return;
+
+              await submitTapResult({
+                firebaseUid,
+                tapDay,
+                tapsDone: tapDay,   // user completed all taps = tapDay
+                saved: 1,
+                penalty: 0,
+              });
+            } catch (err) {
+              console.error('Error submitting tap result:', err);
+            }
+          })();
         }
+
         return updated;
       });
     }
@@ -160,7 +207,6 @@ const MainPageScreen = ({ navigation }) => {
   });
 
   //Show the tap day streak (Day n)
-
   useEffect(() => {
     const fetchTapDay = async () => {
       try {
@@ -183,7 +229,7 @@ const MainPageScreen = ({ navigation }) => {
 
         setTapDay(res.tapDay);
         setTapsLeft(res.tapsLeft);
-        // 🆕  store the total countdown time
+        // store the total countdown time
         setTimeLeft(res.timer.totalSeconds);
       } catch (err) {
         console.error('Failed to fetch progress:', err);
@@ -263,6 +309,37 @@ const MainPageScreen = ({ navigation }) => {
         </Modal>
       )}
 
+      {showTimeoutModal && (
+        <Modal
+          isVisible={true}
+          animationIn="zoomIn"
+          animationOut="zoomOut"
+          backdropOpacity={0.1}
+          onBackdropPress={() => setShowTimeoutModal(false)}
+        >
+          <View style={styles.modalWrapper}>
+            <View style={[styles.modalContainer, { backgroundColor: isDarkMode ? '#261e66ff' : '#fff' }]}>
+              <Text style={styles.modalTitle}>⏱️ Oops, Time's Up!</Text>
+              <Text style={[styles.modalText, { color: isDarkMode ? '#DDD' : '#333' }]}>
+                You saved <Text style={{ fontWeight: 'bold', color: isDarkMode ? '#FFF' : '#000' }}>$1</Text>,
+                but missed some taps.
+              </Text>
+
+              <Text style={[styles.modalText, { color: isDarkMode ? '#AAA' : '#333' }]}>
+                $1 penalty has also been applied.
+              </Text>
+
+              <TouchableOpacity
+                style={styles.modalButton}
+                onPress={() => setShowTimeoutModal(false)}
+              >
+                <Text style={styles.modalButtonText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
+
       <ImageBackground
         source={
           isDarkMode
@@ -272,8 +349,6 @@ const MainPageScreen = ({ navigation }) => {
         style={styles.backgroundImage}
         resizeMode="cover"
       >
-
-
 
         <SafeAreaView style={styles.container}>
           <StatusBar

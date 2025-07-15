@@ -53,3 +53,21 @@ export function getTapProgress(firebaseUid) {
     });
 }
 
+// Send data from frontend to backend for stripe processing 
+export const submitTapResult = async ({ firebaseUid, tapDay, tapsDone }) => {
+    const res = await fetch(`${BASE_URL}/tap/submit`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            firebaseUid,
+            tapDay,
+            tapsDone,
+            date: new Date().toISOString().split('T')[0],
+        }),
+    });
+
+    return await res.json();
+};
+
